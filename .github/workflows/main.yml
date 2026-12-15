@@ -1,0 +1,41 @@
+name: Build MouseFlight AutoCenter
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.8.10'
+          architecture: x64
+
+      - name: Extract source
+        shell: pwsh
+        run: |
+          Expand-Archive -Path "MouseFlight_Autocenter_0.17.5_codigo.zip" -DestinationPath build_source -Force
+
+      - name: Build Windows application
+        shell: pwsh
+        run: |
+          $project = Get-ChildItem build_source -Recurse -Filter pyproject.toml | Select-Object -First 1
+          if (-not $project) { throw "Project not found" }
+          Set-Location $project.DirectoryName
+          python -m pip install --upgrade pip
+          python -m pip install poetry==1.8.5
+          poetry config virtualenvs.in-project true
+          poetry install
+          poetry run pyside2-uic ./src/ui/MainWindow.ui -o ./src/ui/MainWindow.py
+          poetry run python ./pyinstaller.py
+          Compress-Archive -Path ./out/* -DestinationPath "$env:GITHUB_WORKSPACE/MouseFlight-AutoCenter.zip" -Force
+
+      - name: Upload application
+        uses: actions/upload-artifact@v4
+        with:
+          name: MouseFlight-AutoCenter
+          path: MouseFlight-AutoCenter.zip
