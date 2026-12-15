@@ -26,8 +26,9 @@ jobs:
         run: |
           Expand-Archive -Path "MouseFlight_Autocenter_0.17.5_codigo.zip" -DestinationPath build_source -Force
 
-      - name: Install dependencies
+           - name: Install dependencies
         run: |
+          $env:VGAMEPAD_SKIP_VIGEMBUS_INSTALL = "true"
           python -m venv .venv
           .\.venv\Scripts\python.exe -m pip install --upgrade "pip<25.1"
           .\.venv\Scripts\python.exe -m pip install --retries 2 --timeout 30 -r requirements-build.txt
