@@ -26,15 +26,49 @@ jobs:
         run: |
           Expand-Archive -Path "MouseFlight_Autocenter_0.17.5_codigo.zip" -DestinationPath build_source -Force
 
-      - name: Install dependencies
-        env:
-          VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
+      - name: Prepare Python
         run: |
           python -m venv .venv
           .\.venv\Scripts\python.exe -m pip install --upgrade "pip<25.1"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          .\.venv\Scripts\python.exe -m pip install --retries 2 --timeout 30 -r requirements-build.txt
+      - name: Install patched vgamepad
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $info = Invoke-RestMethod "https://pypi.org/pypi/vgamepad/0.1.0/json"
+          $source = $info.urls | Where-Object { $_.packagetype -eq 'sdist' } | Select-Object -First 1
+          if (-not $source) { throw "Source package not found" }
+
+          New-Item -ItemType Directory -Force vendor | Out-Null
+
+          Invoke-WebRequest -Uri $source.url -OutFile vendor/vgamepad.tar.gz
+
+          $hash = (Get-FileHash vendor/vgamepad.tar.gz -Algorithm SHA256).Hash
+          if ($hash -ne $source.digests.sha256) { throw "Invalid package hash" }
+
+          tar -xzf vendor/vgamepad.tar.gz -C vendor
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $setup = Get-ChildItem vendor -Recurse -Filter setup.py | Select-Object -First 1
+          if (-not $setup) { throw "setup.py not found" }
+
+          $text = Get-Content $setup.FullName -Raw
+
+          if (-not $text.Contains('if not vigem_installed:')) {
+            throw "Installer patch not found"
+          }
+
+          $text = $text.Replace('if not vigem_installed:', 'if False:')
+          Set-Content -Path $setup.FullName -Value $text -Encoding utf8
+
+          .\.venv\Scripts\python.exe -m pip install --no-input --no-deps $setup.DirectoryName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install remaining dependencies
+        timeout-minutes: 10
+        run: |
+          .\.venv\Scripts\python.exe -m pip install --no-input --retries 2 --timeout 30 -r requirements-build.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $meta = '.venv/Lib/site-packages/mouseflight-0.17.5.dist-info'
@@ -54,6 +88,10 @@ jobs:
 
           .\.venv\Scripts\python.exe pyinstaller.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          if (-not (Test-Path out/MouseFlight.exe)) {
+            throw "Executable not generated"
+          }
 
       - name: Upload application
         uses: actions/upload-artifact@v4
