@@ -26,11 +26,14 @@ jobs:
         run: |
           Expand-Archive -Path "MouseFlight_Autocenter_0.17.5_codigo.zip" -DestinationPath build_source -Force
 
-           - name: Install dependencies
+      - name: Install dependencies
+        env:
+          VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
         run: |
-          $env:VGAMEPAD_SKIP_VIGEMBUS_INSTALL = "true"
           python -m venv .venv
           .\.venv\Scripts\python.exe -m pip install --upgrade "pip<25.1"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
           .\.venv\Scripts\python.exe -m pip install --retries 2 --timeout 30 -r requirements-build.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -42,12 +45,15 @@ jobs:
         run: |
           $env:PYTHONPATH = 'src'
           .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build Windows executable
         run: |
           .\.venv\Scripts\pyside2-uic.exe src/ui/MainWindow.ui -o src/ui/MainWindow.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
           .\.venv\Scripts\python.exe pyinstaller.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload application
         uses: actions/upload-artifact@v4
