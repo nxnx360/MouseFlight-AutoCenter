@@ -6,6 +6,12 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 25
+
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: build_source/MouseFlightControl-master
 
     steps:
       - uses: actions/checkout@v4
@@ -16,26 +22,35 @@ jobs:
           architecture: x64
 
       - name: Extract source
-        shell: pwsh
+        working-directory: .
         run: |
           Expand-Archive -Path "MouseFlight_Autocenter_0.17.5_codigo.zip" -DestinationPath build_source -Force
 
-      - name: Build Windows application
-        shell: pwsh
+      - name: Install dependencies
         run: |
-          $project = Get-ChildItem build_source -Recurse -Filter pyproject.toml | Select-Object -First 1
-          if (-not $project) { throw "Project not found" }
-          Set-Location $project.DirectoryName
-          python -m pip install --upgrade pip
-          python -m pip install poetry==1.8.5
-          poetry config virtualenvs.in-project true
-          poetry install
-          poetry run pyside2-uic ./src/ui/MainWindow.ui -o ./src/ui/MainWindow.py
-          poetry run python ./pyinstaller.py
-          Compress-Archive -Path ./out/* -DestinationPath "$env:GITHUB_WORKSPACE/MouseFlight-AutoCenter.zip" -Force
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade "pip<25.1"
+          .\.venv\Scripts\python.exe -m pip install --retries 2 --timeout 30 -r requirements-build.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $meta = '.venv/Lib/site-packages/mouseflight-0.17.5.dist-info'
+          New-Item -ItemType Directory -Force $meta | Out-Null
+          "Metadata-Version: 2.1`nName: MouseFlight`nVersion: 0.17.5`n" | Set-Content -Encoding ascii "$meta/METADATA"
+
+      - name: Test AutoCenter
+        run: |
+          $env:PYTHONPATH = 'src'
+          .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+
+      - name: Build Windows executable
+        run: |
+          .\.venv\Scripts\pyside2-uic.exe src/ui/MainWindow.ui -o src/ui/MainWindow.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\.venv\Scripts\python.exe pyinstaller.py
 
       - name: Upload application
         uses: actions/upload-artifact@v4
         with:
-          name: MouseFlight-AutoCenter
-          path: MouseFlight-AutoCenter.zip
+          name: MouseFlight-AutoCenter-Windows
+          path: build_source/MouseFlightControl-master/out/
+          if-no-files-found: error
