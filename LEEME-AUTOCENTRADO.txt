@@ -1,0 +1,28 @@
+MOUSE FLIGHT 0.17.5 - MODIFICACION EXPERIMENTAL DE AUTOCENTRADO
+
+Este ZIP contiene codigo fuente, NO un ejecutable. Mantener la version actual.
+En Options: Auto Center Control (desactivado por defecto), Return Speed
+(50% de medio recorrido por segundo: unos 2 s desde el extremo), Return Delay
+(200 ms por defecto). Aplica solo a Pitch/Roll con control activo, fuera de
+Freecam y Taxi. Al mover el raton se interrumpe el retorno. F8 y los otros
+controles se siguen configurando como antes. El retorno de la palanca no
+nivela el avion automaticamente.
+
+Compilacion en Windows sin instalar Python en tu PC: el repositorio incluye
+.github/workflows/build-autocenter.yml. Subir TODO el contenido a un repositorio
+propio de GitHub (incluido .github), abrir Actions, seleccionar Build MouseFlight
+AutoCenter (Windows), Run workflow y descargar el artefacto cuando termine.
+El flujo no se ha ejecutado ni verificado en Windows. Si falla, conservar el
+registro de compilacion. Extraer el artefacto en una carpeta distinta de la
+version actual; no ejecutar ambas aplicaciones simultaneamente. Se requiere el
+controlador de joystick virtual correspondiente, como en el proyecto original.
+
+Prueba: en DCS, avion detenido, activar el control y comprobar el indicador de
+ejes (Ctrl derecho + Enter). Mover el raton y soltarlo; comprobar el retorno
+progresivo y que al moverlo nuevamente el retorno se interrumpe. Comprobar que
+la camara, gases y pedales no cambian. Desactivar el autocentrado para recuperar
+el comportamiento original. No usar en vuelo hasta comprobar en tierra.
+
+Verificacion realizada: compilacion sintactica de Python, pruebas unitarias
+para la logica de retorno y comprobacion de configuracion. No se ha ejecutado
+la aplicacion en Windows ni DCS. Licencia MIT original incluida.

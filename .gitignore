@@ -1,0 +1,19 @@
+# Lockfile
+*.lock
+
+# Environment
+.venv/
+.ruff_cache/
+
+# Output
+build/
+dist/
+out/
+config/
+config.yml
+data.yml
+script.ini
+*.egg-info/
+*.pyc
+*.qm
+*.test.*
